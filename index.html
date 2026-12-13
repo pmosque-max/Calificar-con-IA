@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Inteligente de Evaluación SIEE | Motor Académico Multimodal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for smooth academic UI */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.6);
+        }
+        .drag-active {
+            border-color: #2563eb !important;
+            background-color: rgba(37, 99, 235, 0.06) !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 antialiased">
+
+    <!-- Toast Notification Container (No alert() used anywhere) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between h-auto py-3 md:h-16 gap-3">
+                <!-- Brand Identity -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-md">
+                        <i class="fa-solid fa-graduation-cap text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white leading-none">
+                                Sistema Inteligente SIEE
+                            </h1>
+                            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                                Multimodal AI
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Evaluación Formativa &bull; Escala Institucional (1.0 - 5.0)</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+                    <div class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                        <span>Panel de Evaluación</span>
+                        <span id="badge-queue-count" class="ml-1 px-1.5 py-0.2 text-xs rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 font-semibold">0</span>
+                    </div>
+                </nav>
+
+                <!-- Utility Actions -->
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleDarkMode()" title="Alternar tema claro/oscuro" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==========================================
+             VIEW 1: PANEL DE EVALUACIÓN SIEE
+             ========================================== -->
+        <section id="view-eval" class="space-y-6">
+
+            <!-- Top KPI / SIEE Scale Legend & Quick Actions -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <!-- SIEE Scale Reference Card -->
+                <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                            <i class="fa-solid fa-scale-balanced text-blue-600"></i> Escala Nacional SIEE Activa
+                        </h2>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">Calibración automática con validación docente</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-rose-700 dark:text-rose-400">BAJO</span>
+                                <span id="legend-bajo" class="text-xs font-mono font-semibold text-rose-600 dark:text-rose-300">1.0 - 2.9</span>
+                            </div>
+                            <p class="text-[11px] text-rose-600/80 dark:text-rose-300/70 mt-1">No alcanza desempeños mínimos</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-amber-700 dark:text-amber-400">BÁSICO</span>
+                                <span id="legend-basico" class="text-xs font-mono font-semibold text-amber-600 dark:text-amber-300">3.0 - 3.9</span>
+                            </div>
+                            <p class="text-[11px] text-amber-600/80 dark:text-amber-300/70 mt-1">Supera desempeños necesarios</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-sky-700 dark:text-sky-400">ALTO</span>
+                                <span id="legend-alto" class="text-xs font-mono font-semibold text-sky-600 dark:text-sky-300">4.0 - 4.5</span>
+                            </div>
+                            <p class="text-[11px] text-sky-600/80 dark:text-sky-300/70 mt-1">Alcanza todos los logros propuestos</p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400">SUPERIOR</span>
+                                <span id="legend-superior" class="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-300">4.6 - 5.0</span>
+                            </div>
+                            <p class="text-[11px] text-emerald-600/80 dark:text-emerald-300/70 mt-1">Excelencia y dominio integral</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Metrics Card -->
+                <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                        Estado del Lote Actual
+                    </h2>
+                    <div class="grid grid-cols-3 gap-2 text-center my-auto">
+                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div id="stat-total" class="text-xl font-bold text-slate-900 dark:text-white">0</div>
+                            <div class="text-[11px] text-slate-500">Entregas</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30">
+                            <div id="stat-review" class="text-xl font-bold text-amber-600 dark:text-amber-400">0</div>
+                            <div class="text-[11px] text-slate-500">Por Revisar</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30">
+                            <div id="stat-approved" class="text-xl font-bold text-emerald-600 dark:text-emerald-400">0</div>
+                            <div class="text-[11px] text-slate-500">Aprobadas</div>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">Promedio del grupo:</span>
+                        <span id="stat-avg" class="font-mono font-bold text-blue-600 dark:text-blue-400">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapsible Structured Rubric Configurator (Mejora #2: Grounding JSON) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <button onclick="toggleRubricPanel()" class="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                            <i class="fa-solid fa-sliders"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-semibold text-slate-900 dark:text-white text-sm sm:text-base">
+                                    Rúbrica de Evaluación Estructurada (Criterios y Umbrales SIEE)
+                                </h3>
+                                <span id="rubric-weight-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                                    Peso Total: 100%
+                                </span>
+                            </div>
+                            <p id="rubric-summary-text" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                Actividad: Taller de Comprensión Lectora y Argumentación &bull; 3 Criterios activos
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400">
+                        <span id="rubric-toggle-label">Configurar Rúbrica</span>
+                        <i id="rubric-chevron" class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                    </div>
+                </button>
+
+                <div id="rubric-panel-body" class="hidden border-t border-slate-200 dark:border-slate-800 p-5 bg-slate-50/50 dark:bg-slate-900/50 space-y-5">
+                    <!-- Activity Metadata & Thresholds -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <div class="md:col-span-5">
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                Nombre de la Tarea / Evaluación / Proyecto
+                            </label>
+                            <input type="text" id="rubric-title" value="Taller de Comprensión Lectora y Argumentación" onchange="updateRubricMeta()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                Asignatura / Área
+                            </label>
+                            <input type="text" id="rubric-subject" value="Humanidades / Lengua Castellana e Inglés" onchange="updateRubricMeta()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div class="md:col-span-4 grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1">Mín. Básico</label>
+                                <input type="number" step="0.1" min="1.5" max="3.8" id="thresh-basico" value="3.0" onchange="updateThresholds()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-sky-700 dark:text-sky-400 mb-1">Mín. Alto</label>
+                                <input type="number" step="0.1" min="3.1" max="4.4" id="thresh-alto" value="4.0" onchange="updateThresholds()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1">Mín. Superior</label>
+                                <input type="number" step="0.1" min="4.1" max="5.0" id="thresh-superior" value="4.6" onchange="updateThresholds()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Criteria List -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Criterios Ponderados de Evaluación</span>
+                            <button onclick="addCriterion()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-plus"></i> Agregar Criterio
+                            </button>
+                        </div>
+                        <div id="criteria-container" class="space-y-2">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Batch Upload & Queue Control Zone (Mejora #1 & #4) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Dropzone Column -->
+                <div class="lg:col-span-5 flex flex-col gap-3">
+                    <div id="dropzone" onclick="document.getElementById('file-input').click()" class="flex-1 min-h-[220px] bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all shadow-sm group">
+                        <input type="file" id="file-input" multiple accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden" onchange="handleFilesSelected(this.files)">
+                        <div class="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                            <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                        </div>
+                        <h3 class="font-semibold text-slate-900 dark:text-white text-base">
+                            Subir Entregas de Estudiantes (Lote)
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs">
+                            Arrastra aquí múltiples archivos <span class="font-semibold text-slate-700 dark:text-slate-300">PDF, JPG, PNG o WEBP</span> (tareas impresas, cuadernos manuscritos o diagramas).
+                        </p>
+                        <div class="mt-4 flex flex-wrap justify-center gap-2">
+                            <span class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-medium shadow-sm">
+                                Seleccionar Archivos
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- One-Click Canvas Synthetic Sample Generator -->
+                    <button onclick="generateSampleStudentSubmission()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-indigo-950/50 dark:to-blue-950/50 hover:from-indigo-100 hover:to-blue-100 dark:hover:from-indigo-900/50 dark:hover:to-blue-900/50 border border-indigo-200 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center justify-center gap-2 transition shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Cargar Ejemplo de Prueba (Generar Hoja de Tarea Simulada)</span>
+                    </button>
+                </div>
+
+                <!-- Batch Queue & Results Table Column -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+                    <!-- Queue Toolbar -->
+                    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-900">
+                        <div>
+                            <h3 class="font-semibold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-layer-group text-blue-600"></i> Cola de Procesamiento y Resultados
+                            </h3>
+                            <p id="batch-status-text" class="text-xs text-slate-500 dark:text-slate-400">Listo para recibir entregas</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="btn-process-batch" onclick="processBatchQueue()" disabled class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm">
+                                <i class="fa-solid fa-play"></i>
+                                <span>Calificar Lote con IA</span>
+                            </button>
+                            <button id="btn-export-csv" onclick="exportToCSV()" disabled class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm" title="Exportar notas consolidadas a CSV compatible con Excel y ColPegasus">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>Exportar CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Batch Progress Bar -->
+                    <div id="batch-progress-wrapper" class="hidden px-4 py-2.5 bg-blue-50/80 dark:bg-blue-950/40 border-b border-blue-100 dark:border-blue-900/50">
+                        <div class="flex justify-between text-xs font-medium text-blue-800 dark:text-blue-300 mb-1">
+                            <span id="batch-progress-label">Analizando documento...</span>
+                            <span id="batch-progress-pct">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-blue-200 dark:bg-blue-900 rounded-full overflow-hidden">
+                            <div id="batch-progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Submissions List -->
+                    <div id="submissions-list" class="flex-1 divide-y divide-slate-100 dark:divide-slate-800 max-h-[420px] overflow-y-auto">
+                        <!-- Empty State -->
+                        <div id="empty-queue-state" class="p-10 text-center flex flex-col items-center justify-center text-slate-400">
+                            <i class="fa-regular fa-folder-open text-4xl mb-3 text-slate-300 dark:text-slate-700"></i>
+                            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No hay entregas en la cola</p>
+                            <p class="text-xs mt-1 max-w-sm">Sube archivos PDF o imágenes de tus estudiantes, o utiliza el botón "Cargar Ejemplo de Prueba" para iniciar.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ==========================================
+         HUMAN-IN-THE-LOOP TEACHER REVIEW MODAL
+         ========================================== -->
+    <div id="review-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900">
+                <div class="flex items-center gap-3">
+                    <span id="modal-status-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                        REVISIÓN DOCENTE
+                    </span>
+                    <div>
+                        <h3 id="modal-student-name" class="font-bold text-slate-900 dark:text-white text-base">Estudiante</h3>
+                        <p id="modal-file-info" class="text-xs text-slate-500">archivo.pdf</p>
+                    </div>
+                </div>
+                <button onclick="closeReviewModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Split Body: Document Preview (Left) + SIEE Grade & Feedback Editor (Right) -->
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-y-auto">
+                <!-- Document Visual Inspector -->
+                <div class="lg:col-span-6 bg-slate-100 dark:bg-slate-950 p-4 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 min-h-[300px]">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <i class="fa-solid fa-eye mr-1"></i> Evidencia Entregada por el Estudiante
+                        </span>
+                        <span id="modal-legibility-badge" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            Legibilidad: 98%
+                        </span>
+                    </div>
+                    <div id="modal-preview-container" class="flex-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden flex items-center justify-center relative min-h-[340px]">
+                        <!-- Image or PDF iframe injected here -->
+                    </div>
+                </div>
+
+                <!-- Teacher Calibration & Feedback Form -->
+                <div class="lg:col-span-6 p-5 space-y-4 overflow-y-auto">
+                    <!-- Student Name Edit & Numeric Score Calibration -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                        <div class="sm:col-span-6">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nombre del Estudiante</label>
+                            <input type="text" id="modal-edit-student" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nota (1.0 - 5.0)</label>
+                            <input type="number" id="modal-edit-score" step="0.1" min="1.0" max="5.0" oninput="onModalScoreChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono font-bold text-blue-600 dark:text-blue-400">
+                        </div>
+                        <div class="sm:col-span-3 flex flex-col justify-end">
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Desempeño SIEE</label>
+                            <div id="modal-siee-badge" class="w-full py-2 px-3 rounded-xl text-center text-xs font-bold tracking-wide bg-emerald-100 text-emerald-800">
+                                SUPERIOR
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Criteria Breakdown -->
+                    <div>
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Desglose por Criterio de Rúbrica</h4>
+                        <div id="modal-criteria-breakdown" class="space-y-2">
+                            <!-- Filled via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Strengths & Improvements -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50">
+                            <h5 class="text-xs font-bold text-emerald-800 dark:text-emerald-300 mb-1.5 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> Fortalezas Detectadas
+                            </h5>
+                            <ul id="modal-strengths-list" class="text-xs text-emerald-900/90 dark:text-emerald-200/90 space-y-1 list-disc list-inside"></ul>
+                        </div>
+                        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50">
+                            <h5 class="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
+                                <i class="fa-solid fa-triangle-exclamation"></i> Aspectos a Mejorar
+                            </h5>
+                            <ul id="modal-improvements-list" class="text-xs text-amber-900/90 dark:text-amber-200/90 space-y-1 list-disc list-inside"></ul>
+                        </div>
+                    </div>
+
+                    <!-- Editable Pedagogical Feedback -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                Retroalimentación Formativa para el Estudiante (Editable)
+                            </label>
+                            <span class="text-[11px] text-slate-400">Se incluirá en el reporte final</span>
+                        </div>
+                        <textarea id="modal-edit-feedback" rows="4" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm leading-relaxed focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+                <button onclick="reanalyzeSingleSubmission()" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-rotate-right"></i> Re-analizar con IA
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="saveDraftReview()" class="px-4 py-2 rounded-xl border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-semibold transition">
+                        Guardar Borrador
+                    </button>
+                    <button onclick="approveAndConsolidate()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition">
+                        <i class="fa-solid fa-check-double"></i> Aprobar y Consolidar Nota SIEE
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         APPLICATION LOGIC & MULTIMODAL AI ENGINE
+         ========================================== -->
+    <script>
+        /**
+         * 1. ESTADO GLOBAL DE LA APLICACIÓN (Arquitectura Reactiva Vanilla JS)
+         */
+        const AppState = {
+            rubric: {
+                title: "Taller de Comprensión Lectora y Argumentación",
+                subject: "Humanidades / Lengua Castellana e Inglés",
+                thresholds: {
+                    basico: 3.0,
+                    alto: 4.0,
+                    superior: 4.6
+                },
+                criteria: [
+                    {
+                        id: "crit-1",
+                        name: "Comprensión conceptual y precisión en las respuestas",
+                        weight: 40,
+                        descriptor: "Identifica con exactitud las ideas principales, conceptos clave y responde coherentemente a lo solicitado."
+                    },
+                    {
+                        id: "crit-2",
+                        name: "Argumentación, análisis crítico y desarrollo",
+                        weight: 40,
+                        descriptor: "Sustenta sus respuestas con ejemplos, razonamiento lógico y profundidad acorde al grado escolar."
+                    },
+                    {
+                        id: "crit-3",
+                        name: "Presentación, ortografía y estructura formal",
+                        weight: 20,
+                        descriptor: "Mantiene orden visual, caligrafía/redacción legible, buena ortografía y estructura adecuada."
+                    }
+                ]
+            },
+            submissions: [], // Cola de entregas: { id, fileName, mimeType, base64Data, previewUrl, studentName, status, evaluation }
+            isProcessingBatch: false,
+            activeReviewId: null
+        };
+
+        // Gemini API Configuration (Runtime key injected automatically)
+        const apiKey = "";
+        const GEMINI_MODEL = "gemini-3-flash-preview";
+
+        /**
+         * 2. INICIALIZACIÓN Y EVENTOS DE INTERFAZ
+         */
+        document.addEventListener("DOMContentLoaded", () => {
+            renderCriteriaEditor();
+            updateThresholdLegend();
+            setupDragAndDrop();
+        });
+
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById("theme-icon");
+            if (html.classList.contains("dark")) {
+                html.classList.remove("dark");
+                icon.className = "fa-solid fa-moon";
+            } else {
+                html.classList.add("dark");
+                icon.className = "fa-solid fa-sun text-amber-400";
+            }
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const colors = {
+                info: "bg-slate-900 text-white border-slate-700",
+                success: "bg-emerald-700 text-white border-emerald-500",
+                warning: "bg-amber-600 text-white border-amber-400",
+                error: "bg-rose-700 text-white border-rose-500"
+            };
+            const icons = {
+                info: "fa-circle-info",
+                success: "fa-circle-check",
+                warning: "fa-triangle-exclamation",
+                error: "fa-circle-xmark"
+            };
+
+            const toast = document.createElement("div");
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove("translate-y-2", "opacity-0");
+            });
+
+            setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        /**
+         * 3. GESTIÓN DE RÚBRICA ESTRUCTURADA Y ESCALA SIEE
+         */
+        function toggleRubricPanel() {
+            const body = document.getElementById("rubric-panel-body");
+            const chevron = document.getElementById("rubric-chevron");
+            const label = document.getElementById("rubric-toggle-label");
+            const isHidden = body.classList.contains("hidden");
+
+            if (isHidden) {
+                body.classList.remove("hidden");
+                chevron.classList.add("rotate-180");
+                label.textContent = "Ocultar Rúbrica";
+            } else {
+                body.classList.add("hidden");
+                chevron.classList.remove("rotate-180");
+                label.textContent = "Configurar Rúbrica";
+            }
+        }
+
+        function updateRubricMeta() {
+            AppState.rubric.title = document.getElementById("rubric-title").value.trim() || "Actividad Académica";
+            AppState.rubric.subject = document.getElementById("rubric-subject").value.trim() || "General";
+            updateRubricSummaryText();
+        }
+
+        function updateRubricSummaryText() {
+            const count = AppState.rubric.criteria.length;
+            document.getElementById("rubric-summary-text").textContent =
+                `Actividad: ${AppState.rubric.title} • ${count} Criterio${count === 1 ? '' : 's'} activo${count === 1 ? '' : 's'}`;
+        }
+
+        function updateThresholds() {
+            const basico = parseFloat(document.getElementById("thresh-basico").value) || 3.0;
+            const alto = parseFloat(document.getElementById("thresh-alto").value) || 4.0;
+            const superior = parseFloat(document.getElementById("thresh-superior").value) || 4.6;
+
+            if (basico >= alto || alto >= superior) {
+                showToast("Los umbrales SIEE deben ser estrictamente ascendentes (Básico < Alto < Superior).", "warning");
+                return;
+            }
+            AppState.rubric.thresholds = { basico, alto, superior };
+            updateThresholdLegend();
+        }
+
+        function updateThresholdLegend() {
+            const { basico, alto, superior } = AppState.rubric.thresholds;
+            document.getElementById("legend-bajo").textContent = `1.0 - ${(basico - 0.1).toFixed(1)}`;
+            document.getElementById("legend-basico").textContent = `${basico.toFixed(1)} - ${(alto - 0.1).toFixed(1)}`;
+            document.getElementById("legend-alto").textContent = `${alto.toFixed(1)} - ${(superior - 0.1).toFixed(1)}`;
+            document.getElementById("legend-superior").textContent = `${superior.toFixed(1)} - 5.0`;
+        }
+
+        function renderCriteriaEditor() {
+            const container = document.getElementById("criteria-container");
+            container.innerHTML = "";
+            let totalWeight = 0;
+
+            AppState.rubric.criteria.forEach((crit, index) => {
+                totalWeight += Number(crit.weight) || 0;
+                const row = document.createElement("div");
+                row.className = "grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 items-center";
+                row.innerHTML = `
+                    <div class="md:col-span-4">
+                        <input type="text" value="${crit.name}" onchange="editCriterion(${index}, 'name', this.value)" placeholder="Nombre del criterio" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold">
+                    </div>
+                    <div class="md:col-span-6">
+                        <input type="text" value="${crit.descriptor}" onchange="editCriterion(${index}, 'descriptor', this.value)" placeholder="Descriptor de desempeño esperado" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs">
+                    </div>
+                    <div class="md:col-span-2 flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <input type="number" min="5" max="100" value="${crit.weight}" onchange="editCriterion(${index}, 'weight', this.value)" class="w-full pl-2.5 pr-6 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono font-bold text-right">
+                            <span class="absolute right-2 top-1.5 text-xs text-slate-400">%</span>
+                        </div>
+                        <button onclick="removeCriterion(${index})" title="Eliminar criterio" class="p-1.5 text-slate-400 hover:text-rose-600 transition">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            const badge = document.getElementById("rubric-weight-badge");
+            badge.textContent = `Peso Total: ${totalWeight}%`;
+            if (totalWeight === 100) {
+                badge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300";
+            } else {
+                badge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300";
+            }
+            updateRubricSummaryText();
+        }
+
+        function editCriterion(index, field, value) {
+            if (field === 'weight') {
+                AppState.rubric.criteria[index].weight = parseFloat(value) || 0;
+            } else {
+                AppState.rubric.criteria[index][field] = value;
+            }
+            renderCriteriaEditor();
+        }
+
+        function addCriterion() {
+            AppState.rubric.criteria.push({
+                id: "crit-" + Date.now(),
+                name: "Nuevo criterio de desempeño",
+                weight: 10,
+                descriptor: "Describe el desempeño esperado para alcanzar el nivel Superior."
+            });
+            renderCriteriaEditor();
+        }
+
+        function removeCriterion(index) {
+            if (AppState.rubric.criteria.length <= 1) {
+                showToast("Debe existir al menos un criterio en la rúbrica.", "warning");
+                return;
+            }
+            AppState.rubric.criteria.splice(index, 1);
+            renderCriteriaEditor();
+        }
+
+        /**
+         * ALGORITMO DE MAPEO DETERMINISTA HACIA ESCALA SIEE
+         */
+        function mapScoreToSIEE(numericScore) {
+            const { basico, alto, superior } = AppState.rubric.thresholds;
+            const score = Math.max(1.0, Math.min(5.0, parseFloat(numericScore) || 1.0));
+            if (score >= superior) return "SUPERIOR";
+            if (score >= alto) return "ALTO";
+            if (score >= basico) return "BÁSICO";
+            return "BAJO";
+        }
+
+        function getSIEEBadgeStyle(sieeLevel) {
+            switch (sieeLevel) {
+                case "SUPERIOR":
+                    return "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800";
+                case "ALTO":
+                    return "bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800";
+                case "BÁSICO":
+                    return "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800";
+                default:
+                    return "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800";
+            }
+        }
+
+        /**
+         * 4. INGESTA MULTIMODAL DE ARCHIVOS (DRAG & DROP + INPUT)
+         */
+        function setupDragAndDrop() {
+            const dropzone = document.getElementById("dropzone");
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => dropzone.classList.add("drag-active"), false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => dropzone.classList.remove("drag-active"), false);
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const files = e.dataTransfer.files;
+                handleFilesSelected(files);
+            }, false);
+        }
+
+        async function handleFilesSelected(fileList) {
+            if (!fileList || fileList.length === 0) return;
+
+            const validTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+            let addedCount = 0;
+
+            for (const file of Array.from(fileList)) {
+                if (!validTypes.includes(file.type)) {
+                    showToast(`Formato no soportado (${file.name}). Usa PDF, JPG, PNG o WEBP.`, "warning");
+                    continue;
+                }
+                if (file.size > 15 * 1024 * 1024) {
+                    showToast(`El archivo ${file.name} supera el límite de 15 MB.`, "warning");
+                    continue;
+                }
+
+                try {
+                    const base64Full = await readFileAsDataURL(file);
+                    const base64Clean = base64Full.split(',')[1];
+                    const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
+
+                    AppState.submissions.push({
+                        id: "sub-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+                        fileName: file.name,
+                        mimeType: file.type,
+                        base64Data: base64Clean,
+                        previewUrl: base64Full,
+                        studentName: capitalizeWords(cleanName),
+                        status: "PENDIENTE", // PENDIENTE | PROCESANDO | REVISION_DOCENTE | APROBADO | ERROR
+                        evaluation: null
+                    });
+                    addedCount++;
+                } catch (err) {
+                    showToast(`Error leyendo ${file.name}`, "error");
+                }
+            }
+
+            if (addedCount > 0) {
+                showToast(`${addedCount} archivo(s) agregado(s) a la cola de evaluación.`, "success");
+                renderSubmissionsList();
+            }
+            document.getElementById("file-input").value = "";
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function capitalizeWords(str) {
+            return str.replace(/\b\w/g, char => char.toUpperCase());
+        }
+
+        /**
+         * GENERADOR DE HOJA DE TAREA SIMULADA EN CANVAS (PARA PRUEBA INMEDIATA)
+         */
+        function generateSampleStudentSubmission() {
+            const canvas = document.createElement("canvas");
+            canvas.width = 900;
+            canvas.height = 1150;
+            const ctx = canvas.getContext("2d");
+
+            // Paper Background
+            ctx.fillStyle = "#fdfcf8";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Ruled Notebook Lines
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1;
+            for (let y = 180; y < 1080; y += 38) {
+                ctx.beginPath();
+                ctx.moveTo(70, y);
+                ctx.lineTo(830, y);
+                ctx.stroke();
+            }
+
+            // Red Margin Line
+            ctx.strokeStyle = "#fca5a5";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(110, 140);
+            ctx.lineTo(110, 1100);
+            ctx.stroke();
+
+            // Institutional Header
+            ctx.fillStyle = "#1e293b";
+            ctx.font = "bold 22px Inter, sans-serif";
+            ctx.fillText("INSTITUCIÓN EDUCATIVA - TALLER EVALUATIVO", 130, 75);
+
+            ctx.font = "16px Inter, sans-serif";
+            ctx.fillStyle = "#334155";
+            ctx.fillText("Estudiante: Valentina Restrepo Morales   |   Grado: 10°B   |   Fecha: 2026", 130, 110);
+            ctx.fillText("Tema: Comprensión Lectora y Argumentación Crítica", 130, 138);
+
+            // Simulated Student Answers (Handwritten style dark blue ink)
+            ctx.fillStyle = "#1e3a8a";
+            ctx.font = "italic 19px Georgia, serif";
+
+            const lines = [
+                "1. Idea Principal del Texto:",
+                "El autor sostiene que la transición energética en Colombia requiere no solo",
+                "inversión en energía solar y eólica, sino también educación ambiental en",
+                "las comunidades rurales para garantizar su sostenibilidad a largo plazo.",
+                "",
+                "2. Argumentación Crítica (¿Por qué es importante el enfoque territorial?):",
+                "Considero que cada región tiene condiciones geográficas distintas. Por ejemplo,",
+                "en los Llanos Orientales la radiación solar es alta durante todo el año,",
+                "lo que permite implementar microrredes comunitarias en escuelas rurales,",
+                "reduciendo costos eléctricos y fortaleciendo la autonomía tecnológica.",
+                "",
+                "3. Conclusión y Propuesta:",
+                "Se propone crear semilleros escolares de monitoreo energético donde los",
+                "estudiantes midan el consumo diario de su colegio y diseñen estrategias",
+                "de ahorro verificables. (Faltó incluir la bibliografía consultada al final)."
+            ];
+
+            let currentY = 212;
+            lines.forEach(line => {
+                if (line.startsWith("1.") || line.startsWith("2.") || line.startsWith("3.")) {
+                    ctx.font = "bold 19px Georgia, serif";
+                    ctx.fillStyle = "#0f172a";
+                } else {
+                    ctx.font = "italic 19px Georgia, serif";
+                    ctx.fillStyle = "#1e3a8a";
+                }
+                ctx.fillText(line, 130, currentY);
+                currentY += 38;
+            });
+
+            // Simple Diagram Sketch at bottom
+            ctx.strokeStyle = "#1e3a8a";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(140, 820, 180, 70);
+            ctx.font = "15px Inter, sans-serif";
+            ctx.fillText("Energía Solar", 180, 860);
+
+            ctx.beginPath();
+            ctx.moveTo(320, 855);
+            ctx.lineTo(410, 855);
+            ctx.stroke();
+
+            ctx.strokeRect(410, 820, 210, 70);
+            ctx.fillText("Escuelas Sostenibles", 440, 860);
+
+            const dataUrl = canvas.toDataURL("image/png");
+            const base64Clean = dataUrl.split(',')[1];
+
+            AppState.submissions.push({
+                id: "sub-demo-" + Date.now(),
+                fileName: "Taller_Valentina_Restrepo_10B.png",
+                mimeType: "image/png",
+                base64Data: base64Clean,
+                previewUrl: dataUrl,
+                studentName: "Valentina Restrepo Morales",
+                status: "PENDIENTE",
+                evaluation: null
+            });
+
+            renderSubmissionsList();
+            showToast("Hoja de tarea simulada cargada. Haz clic en 'Calificar Lote con IA'.", "success");
+        }
+
+        /**
+         * 5. MOTOR DE EVALUACIÓN MULTIMODAL CON GEMINI AI (STRUCTURED JSON + EXPONENTIAL BACKOFF)
+         */
+        async function evaluateSubmissionWithGemini(submission) {
+            const totalWeight = AppState.rubric.criteria.reduce((acc, c) => acc + Number(c.weight), 0);
+            if (totalWeight !== 100) {
+                throw new Error(`Los pesos de la rúbrica suman ${totalWeight}%. Deben sumar exactamente 100%.`);
+            }
+
+            const criteriaDescription = AppState.rubric.criteria.map((c, idx) =>
+                `${idx + 1}. "${c.name}" (Peso: ${c.weight}%): ${c.descriptor}`
+            ).join("\n");
+
+            const systemPrompt = `Eres un docente evaluador experto en el Sistema Institucional de Evaluación de Estudiantes (SIEE) de Colombia.
+Analiza rigurosamente la imagen o documento PDF entregado por el estudiante (puede contener texto impreso, escritura manuscrita, esquemas o diagramas).
+Evalúa el contenido contra la rúbrica proporcionada usando una escala numérica de 1.0 a 5.0 (con un decimal).
+- Si el documento está en blanco, totalmente ilegible o no corresponde a una entrega académica, asigna legibilityConfidence bajo (< 0.5) y puntaje 1.0.
+- Extrae el nombre del estudiante si aparece escrito en la hoja; de lo contrario, conserva el nombre sugerido.
+- Genera retroalimentación pedagógica constructiva, respetuosa y accionable en español.`;
+
+            const userPrompt = `Actividad: ${AppState.rubric.title}
+Asignatura: ${AppState.rubric.subject}
+Nombre sugerido del archivo: ${submission.studentName}
+
+RÚBRICA DE EVALUACIÓN:
+${criteriaDescription}
+
+Evalúa cada criterio de 1.0 a 5.0, calcula el puntaje final ponderado y proporciona fortalezas, aspectos a mejorar y una retroalimentación integral.`;
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: userPrompt },
+                            {
+                                inlineData: {
+                                    mimeType: submission.mimeType,
+                                    data: submission.base64Data
+                                }
+                            }
+                        ]
+                    }
+                ],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            detectedStudentName: { type: "STRING" },
+                            legibilityConfidence: { type: "NUMBER" },
+                            criteriaScores: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        criterionName: { type: "STRING" },
+                                        score: { type: "NUMBER" },
+                                        observation: { type: "STRING" }
+                                    },
+                                    required: ["criterionName", "score", "observation"]
+                                }
+                            },
+                            finalNumericScore: { type: "NUMBER" },
+                            strengths: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            },
+                            areasForImprovement: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            },
+                            comprehensiveFeedback: { type: "STRING" }
+                        },
+                        required: [
+                            "detectedStudentName",
+                            "legibilityConfidence",
+                            "criteriaScores",
+                            "finalNumericScore",
+                            "strengths",
+                            "areasForImprovement",
+                            "comprehensiveFeedback"
+                        ]
+                    }
+                }
+            };
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+
+            // Fetch with Exponential Backoff (1s, 2s, 4s)
+            const maxRetries = 3;
+            let delay = 1000;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                            await new Promise(res => setTimeout(res, delay));
+                            delay *= 2;
+                            continue;
+                        }
+                        throw new Error(`Error HTTP ${response.status} al consultar el motor multimodal.`);
+                    }
+
+                    const result = await response.json();
+                    const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) {
+                        throw new Error("El modelo no devolvió una estructura JSON válida.");
+                    }
+
+                    const parsed = JSON.parse(rawText);
+
+                    // Recalculate weighted score deterministically to guarantee mathematical accuracy
+                    let weightedSum = 0;
+                    let totalW = 0;
+                    AppState.rubric.criteria.forEach((crit, i) => {
+                        const aiItem = parsed.criteriaScores[i];
+                        const cScore = aiItem ? Math.max(1.0, Math.min(5.0, Number(aiItem.score))) : Number(parsed.finalNumericScore);
+                        weightedSum += cScore * (Number(crit.weight) / 100);
+                        totalW += Number(crit.weight) / 100;
+                    });
+
+                    const finalScore = totalW > 0
+                        ? Math.round((weightedSum / totalW) * 10) / 10
+                        : Math.round(Number(parsed.finalNumericScore) * 10) / 10;
+
+                    const clampedScore = Math.max(1.0, Math.min(5.0, finalScore));
+                    const sieeScale = mapScoreToSIEE(clampedScore);
+
+                    return {
+                        detectedStudentName: parsed.detectedStudentName || submission.studentName,
+                        legibilityConfidence: Math.max(0, Math.min(1, Number(parsed.legibilityConfidence) || 0.9)),
+                        criteriaScores: parsed.criteriaScores || [],
+                        numericScore: clampedScore,
+                        sieeScale: sieeScale,
+                        strengths: parsed.strengths || [],
+                        areasForImprovement: parsed.areasForImprovement || [],
+                        feedback: parsed.comprehensiveFeedback || ""
+                    };
+
+                } catch (error) {
+                    if (attempt === maxRetries) throw error;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        /**
+         * 6. ORQUESTADOR DE PROCESAMIENTO POR LOTES (QUEUE WORKER)
+         */
+        async function processBatchQueue() {
+            if (AppState.isProcessingBatch) return;
+
+            const totalWeight = AppState.rubric.criteria.reduce((acc, c) => acc + Number(c.weight), 0);
+            if (totalWeight !== 100) {
+                showToast(`Ajusta la rúbrica: los pesos suman ${totalWeight}% en lugar de 100%.`, "error");
+                if (document.getElementById("rubric-panel-body").classList.contains("hidden")) {
+                    toggleRubricPanel();
+                }
+                return;
+            }
+
+            const pendingItems = AppState.submissions.filter(s => s.status === "PENDIENTE" || s.status === "ERROR");
+            if (pendingItems.length === 0) {
+                showToast("No hay entregas pendientes por calificar.", "info");
+                return;
+            }
+
+            AppState.isProcessingBatch = true;
+            const progressWrapper = document.getElementById("batch-progress-wrapper");
+            const progressBar = document.getElementById("batch-progress-bar");
+            const progressLabel = document.getElementById("batch-progress-label");
+            const progressPct = document.getElementById("batch-progress-pct");
+
+            progressWrapper.classList.remove("hidden");
+            renderSubmissionsList();
+
+            let completed = 0;
+            const total = pendingItems.length;
+
+            for (const item of pendingItems) {
+                item.status = "PROCESANDO";
+                progressLabel.textContent = `Analizando (${completed + 1}/${total}): ${item.fileName}`;
+                progressPct.textContent = `${Math.round((completed / total) * 100)}%`;
+                progressBar.style.width = `${Math.round((completed / total) * 100)}%`;
+                renderSubmissionsList();
+
+                try {
+                    const evalResult = await evaluateSubmissionWithGemini(item);
+                    item.evaluation = evalResult;
+                    if (evalResult.detectedStudentName && evalResult.detectedStudentName.length > 2) {
+                        item.studentName = evalResult.detectedStudentName;
+                    }
+                    // Human-in-the-loop state: requires teacher review before final consolidation
+                    item.status = "REVISION_DOCENTE";
+                } catch (err) {
+                    item.status = "ERROR";
+                    item.errorMessage = err.message || "Error al procesar el archivo";
+                    showToast(`Fallo en ${item.fileName}: ${item.errorMessage}`, "error");
+                }
+
+                completed++;
+                progressPct.textContent = `${Math.round((completed / total) * 100)}%`;
+                progressBar.style.width = `${Math.round((completed / total) * 100)}%`;
+                renderSubmissionsList();
+            }
+
+            AppState.isProcessingBatch = false;
+            setTimeout(() => {
+                progressWrapper.classList.add("hidden");
+            }, 1500);
+
+            renderSubmissionsList();
+            showToast("Lote procesado. Revisa y aprueba las calificaciones sugeridas.", "success");
+        }
+
+        /**
+         * 7. RENDERIZADO DE LISTA DE ENTREGAS Y MÉTRICAS
+         */
+        function renderSubmissionsList() {
+            const container = document.getElementById("submissions-list");
+            const emptyState = document.getElementById("empty-queue-state");
+            const btnProcess = document.getElementById("btn-process-batch");
+            const btnExport = document.getElementById("btn-export-csv");
+
+            // Update Counters
+            const total = AppState.submissions.length;
+            const reviewCount = AppState.submissions.filter(s => s.status === "REVISION_DOCENTE").length;
+            const approvedCount = AppState.submissions.filter(s => s.status === "APROBADO").length;
+            const pendingCount = AppState.submissions.filter(s => s.status === "PENDIENTE" || s.status === "ERROR").length;
+
+            document.getElementById("badge-queue-count").textContent = total;
+            document.getElementById("stat-total").textContent = total;
+            document.getElementById("stat-review").textContent = reviewCount;
+            document.getElementById("stat-approved").textContent = approvedCount;
+
+            // Average Score Calculation
+            const evaluated = AppState.submissions.filter(s => s.evaluation && typeof s.evaluation.numericScore === "number");
+            if (evaluated.length > 0) {
+                const avg = evaluated.reduce((sum, s) => sum + s.evaluation.numericScore, 0) / evaluated.length;
+                document.getElementById("stat-avg").textContent = `${avg.toFixed(2)} (${mapScoreToSIEE(avg)})`;
+            } else {
+                document.getElementById("stat-avg").textContent = "--";
+            }
+
+            btnProcess.disabled = AppState.isProcessingBatch || pendingCount === 0;
+            btnExport.disabled = evaluated.length === 0;
+            document.getElementById("batch-status-text").textContent = total === 0
+                ? "Listo para recibir entregas"
+                : `${total} entrega(s) • ${pendingCount} pendiente(s) • ${reviewCount} por revisar • ${approvedCount} aprobada(s)`;
+
+            if (total === 0) {
+                container.innerHTML = "";
+                container.appendChild(emptyState);
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            container.innerHTML = "";
+
+            AppState.submissions.forEach(sub => {
+                const row = document.createElement("div");
+                row.className = "p-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition flex flex-wrap sm:flex-nowrap items-center justify-between gap-3";
+
+                const isPdf = sub.mimeType === "application/pdf";
+                const fileIcon = isPdf
+                    ? `<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-file-pdf text-lg"></i></div>`
+                    : `<div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-file-image text-lg"></i></div>`;
+
+                let statusBadge = "";
+                let gradeDisplay = "";
+                let actionButtons = "";
+
+                if (sub.status === "PENDIENTE") {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Pendiente</span>`;
+                    actionButtons = `
+                        <button onclick="openReviewModal('${sub.id}', true)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Calificar manualmente">
+                            Manual
+                        </button>
+                        <button onclick="removeSubmission('${sub.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 transition" title="Quitar de la cola">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    `;
+                } else if (sub.status === "PROCESANDO") {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 flex items-center gap-1.5"><i class="fa-solid fa-spinner fa-spin"></i> Analizando IA...</span>`;
+                } else if (sub.status === "ERROR") {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300">Error / Ilegible</span>`;
+                    actionButtons = `
+                        <button onclick="openReviewModal('${sub.id}', true)" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+                            Calificar Manual
+                        </button>
+                        <button onclick="removeSubmission('${sub.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 transition">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    `;
+                } else if (sub.status === "REVISION_DOCENTE" || sub.status === "APROBADO") {
+                    const ev = sub.evaluation;
+                    const sieeStyle = getSIEEBadgeStyle(ev.sieeScale);
+
+                    statusBadge = sub.status === "APROBADO"
+                        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300"><i class="fa-solid fa-check mr-1"></i>Aprobado</span>`
+                        : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300"><i class="fa-solid fa-user-pen mr-1"></i>Revisión Docente</span>`;
+
+                    gradeDisplay = `
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono font-bold text-base text-slate-900 dark:text-white">${ev.numericScore.toFixed(1)}</span>
+                            <span class="px-2.5 py-0.5 rounded-lg border text-xs font-bold ${sieeStyle}">${ev.sieeScale}</span>
+                        </div>
+                    `;
+
+                    actionButtons = `
+                        <button onclick="openReviewModal('${sub.id}')" class="px-3 py-1.5 rounded-xl ${sub.status === 'REVISION_DOCENTE' ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'} text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fa-solid fa-magnifying-glass-chart"></i>
+                            <span>${sub.status === 'REVISION_DOCENTE' ? 'Revisar y Aprobar' : 'Ver Detalle'}</span>
+                        </button>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        ${fileIcon}
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h4 class="font-semibold text-sm text-slate-900 dark:text-white truncate">${sub.studentName}</h4>
+                                ${statusBadge}
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${sub.fileName}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        ${gradeDisplay}
+                        <div class="flex items-center gap-1.5">
+                            ${actionButtons}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function removeSubmission(id) {
+            AppState.submissions = AppState.submissions.filter(s => s.id !== id);
+            renderSubmissionsList();
+        }
+
+        /**
+         * 8. FLUJO HUMAN-IN-THE-LOOP: MODAL DE REVISIÓN Y VALIDACIÓN DOCENTE
+         */
+        function openReviewModal(submissionId, initializeManual = false) {
+            const sub = AppState.submissions.find(s => s.id === submissionId);
+            if (!sub) return;
+
+            // Initialize blank evaluation structure if manual fallback is triggered
+            if (!sub.evaluation || initializeManual) {
+                sub.evaluation = {
+                    detectedStudentName: sub.studentName,
+                    legibilityConfidence: 1.0,
+                    criteriaScores: AppState.rubric.criteria.map(c => ({
+                        criterionName: c.name,
+                        score: 3.0,
+                        observation: "Evaluación ingresada o ajustada manualmente por el docente."
+                    })),
+                    numericScore: 3.0,
+                    sieeScale: mapScoreToSIEE(3.0),
+                    strengths: ["Entrega registrada para valoración docente."],
+                    areasForImprovement: ["Revisar observaciones específicas de la actividad."],
+                    feedback: "Buen esfuerzo en la entrega. Revisa las observaciones de cada criterio para fortalecer tu desempeño."
+                };
+                if (sub.status === "PENDIENTE" || sub.status === "ERROR") {
+                    sub.status = "REVISION_DOCENTE";
+                }
+            }
+
+            AppState.activeReviewId = sub.id;
+            const ev = sub.evaluation;
+
+            // Header Info
+            document.getElementById("modal-student-name").textContent = sub.studentName;
+            document.getElementById("modal-file-info").textContent = `${sub.fileName} (${sub.mimeType})`;
+
+            const statusPill = document.getElementById("modal-status-pill");
+            if (sub.status === "APROBADO") {
+                statusPill.textContent = "CONSOLIDADO / APROBADO";
+                statusPill.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+            } else {
+                statusPill.textContent = "BORRADOR / REVISIÓN DOCENTE";
+                statusPill.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+            }
+
+            // Document Preview (PDF iframe or Image viewer)
+            const previewContainer = document.getElementById("modal-preview-container");
+            if (sub.mimeType === "application/pdf") {
+                previewContainer.innerHTML = `<iframe src="${sub.previewUrl}" class="w-full h-[460px] border-0"></iframe>`;
+            } else {
+                previewContainer.innerHTML = `<img src="${sub.previewUrl}" alt="Evidencia estudiante" class="max-h-[460px] w-auto object-contain">`;
+            }
+
+            document.getElementById("modal-legibility-badge").textContent =
+                `Confianza OCR/Visión: ${Math.round((ev.legibilityConfidence || 0.95) * 100)}%`;
+
+            // Editable Form Fields
+            document.getElementById("modal-edit-student").value = sub.studentName;
+            document.getElementById("modal-edit-score").value = ev.numericScore.toFixed(1);
+            onModalScoreChange(ev.numericScore);
+
+            // Criteria Breakdown
+            const critContainer = document.getElementById("modal-criteria-breakdown");
+            critContainer.innerHTML = "";
+            ev.criteriaScores.forEach((cs, idx) => {
+                const weight = AppState.rubric.criteria[idx]?.weight || "";
+                const item = document.createElement("div");
+                item.className = "p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs";
+                item.innerHTML = `
+                    <div class="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200 mb-1">
+                        <span>${cs.criterionName} ${weight ? `(${weight}%)` : ''}</span>
+                        <span class="font-mono text-blue-600 dark:text-blue-400 font-bold">${Number(cs.score).toFixed(1)} / 5.0</span>
+                    </div>
+                    <p class="text-slate-600 dark:text-slate-400">${cs.observation}</p>
+                `;
+                critContainer.appendChild(item);
+            });
+
+            // Strengths & Improvements
+            const strList = document.getElementById("modal-strengths-list");
+            strList.innerHTML = (ev.strengths || []).map(s => `<li>${s}</li>`).join("") || "<li>Sin observaciones registradas</li>";
+
+            const impList = document.getElementById("modal-improvements-list");
+            impList.innerHTML = (ev.areasForImprovement || []).map(i => `<li>${i}</li>`).join("") || "<li>Sin observaciones registradas</li>";
+
+            document.getElementById("modal-edit-feedback").value = ev.feedback;
+
+            document.getElementById("review-modal").classList.remove("hidden");
+        }
+
+        function closeReviewModal() {
+            document.getElementById("review-modal").classList.add("hidden");
+            AppState.activeReviewId = null;
+        }
+
+        function onModalScoreChange(val) {
+            const num = parseFloat(val);
+            const badge = document.getElementById("modal-siee-badge");
+            if (isNaN(num)) return;
+            const scale = mapScoreToSIEE(num);
+            badge.textContent = scale;
+            badge.className = `w-full py-2 px-3 rounded-xl text-center text-xs font-bold tracking-wide border ${getSIEEBadgeStyle(scale)}`;
+        }
+
+        function saveDraftReview() {
+            const sub = AppState.submissions.find(s => s.id === AppState.activeReviewId);
+            if (!sub || !sub.evaluation) return;
+
+            const newName = document.getElementById("modal-edit-student").value.trim();
+            const newScore = Math.max(1.0, Math.min(5.0, parseFloat(document.getElementById("modal-edit-score").value) || 1.0));
+            const newFeedback = document.getElementById("modal-edit-feedback").value.trim();
+
+            if (newName) sub.studentName = newName;
+            sub.evaluation.numericScore = Math.round(newScore * 10) / 10;
+            sub.evaluation.sieeScale = mapScoreToSIEE(sub.evaluation.numericScore);
+            sub.evaluation.feedback = newFeedback;
+
+            renderSubmissionsList();
+            showToast("Cambios guardados en borrador docente.", "info");
+            closeReviewModal();
+        }
+
+        function approveAndConsolidate() {
+            const sub = AppState.submissions.find(s => s.id === AppState.activeReviewId);
+            if (!sub || !sub.evaluation) return;
+
+            saveDraftReview();
+            sub.status = "APROBADO";
+            renderSubmissionsList();
+            showToast(`Calificación SIEE (${sub.evaluation.sieeScale}) consolidada para ${sub.studentName}.`, "success");
+        }
+
+        async function reanalyzeSingleSubmission() {
+            const sub = AppState.submissions.find(s => s.id === AppState.activeReviewId);
+            if (!sub) return;
+
+            closeReviewModal();
+            sub.status = "PROCESANDO";
+            renderSubmissionsList();
+
+            try {
+                const evalResult = await evaluateSubmissionWithGemini(sub);
+                sub.evaluation = evalResult;
+                sub.status = "REVISION_DOCENTE";
+                renderSubmissionsList();
+                openReviewModal(sub.id);
+                showToast("Re-análisis completado.", "success");
+            } catch (err) {
+                sub.status = "ERROR";
+                renderSubmissionsList();
+                showToast(`Error al re-analizar: ${err.message}`, "error");
+            }
+        }
+
+        /**
+         * 9. EXPORTACIÓN DIRECTA A CSV (COMPATIBLE CON EXCEL / COLPEGASUS)
+         */
+        function exportToCSV() {
+            const evaluated = AppState.submissions.filter(s => s.evaluation);
+            if (evaluated.length === 0) {
+                showToast("No hay entregas calificadas para exportar.", "warning");
+                return;
+            }
+
+            // UTF-8 BOM for proper Spanish accent rendering in Microsoft Excel
+            let csvContent = "\uFEFF";
+            csvContent += "Estudiante;Archivo;Actividad;Estado_Validacion;Nota_Numerica;Desempeno_SIEE;Fortalezas;Aspectos_Mejorar;Retroalimentacion_Docente\n";
+
+            evaluated.forEach(sub => {
+                const ev = sub.evaluation;
+                const cleanText = (txt) => `"${String(txt || "").replace(/"/g, '""').replace(/\n/g, ' ')}"`;
+
+                const row = [
+                    cleanText(sub.studentName),
+                    cleanText(sub.fileName),
+                    cleanText(AppState.rubric.title),
+                    cleanText(sub.status),
+                    ev.numericScore.toFixed(1).replace('.', ','),
+                    cleanText(ev.sieeScale),
+                    cleanText((ev.strengths || []).join(" | ")),
+                    cleanText((ev.areasForImprovement || []).join(" | ")),
+                    cleanText(ev.feedback)
+                ].join(";");
+
+                csvContent += row + "\n";
+            });
+
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            const safeTitle = AppState.rubric.title.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+            link.setAttribute("download", `Reporte_SIEE_${safeTitle}_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast("Reporte CSV descargado (listo para Excel y plataformas SIEE).", "success");
+        }
+    </script>
+</body>
+</html>
